@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Quiz Portal</title>
+    <style>
+        /* 1. LAYOUT & BACKGROUND AESTHETIC */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #0f0c29);
+            background-size: 400% 400%;
+            animation: gradient 12s ease infinite;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* 2. GLASSMORPHISM CONTAINER */
+        .glass-container {
+            background: rgba(255, 255, 255, 0.08);
+            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
+            padding: 30px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+            text-align: center;
+        }
+
+        /* 3. INPUTS & SELECTS */
+        .input-group { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+        input, select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 12px;
+            border-radius: 10px;
+            color: white;
+            outline: none;
+            font-size: 1rem;
+        }
+        option { background: #1a1a2e; color: white; }
+
+        /* 4. BUTTONS & INTERACTION */
+        .btn-grid { display: grid; gap: 10px; margin-top: 20px; }
+        button {
+            background: linear-gradient(135deg, #6e8efb 0%, #a777e3 100%);
+            border: none; padding: 14px; border-radius: 10px;
+            color: white; font-weight: bold; cursor: pointer; transition: 0.3s;
+        }
+        button:hover:not([disabled]) { transform: translateY(-2px); opacity: 0.9; }
+        button[disabled] { opacity: 0.4; cursor: not-allowed; }
+
+        /* 5. UI CLASSES */
+        .correct { background: #2ecc71 !important; }
+        .wrong { background: #e74c3c !important; }
+        .hide { display: none; }
+        .error-text { color: #ff4b2b; margin-top: 15px; font-size: 0.85rem; }
+        .q-area { min-height: 80px; font-size: 1.2rem; margin-bottom: 10px; }
+        .user-tag { font-size: 0.8rem; opacity: 0.6; text-transform: uppercase; margin-bottom: 5px; display: block; }
+
+        /* 6. DASHBOARD & SCORE */
+        .score-big { 
+            font-size: 4rem; font-weight: 800; margin: 15px 0;
+            -webkit-background-clip: text; 
+            background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+            background-image: linear-gradient(to bottom, #fff, #6e8efb);
+            color: white; 
+        }
+        .stats-bar { display: flex; gap: 10px; margin-bottom: 20px; }
+        .stat-card { background: rgba(255,255,255,0.05); padding: 10px; border-radius: 10px; flex: 1; }
+        .stat-val { display: block; font-size: 1.2rem; font-weight: bold; color: #6e8efb; }
+        
+        .table-wrap { max-height: 250px; overflow-y: auto; margin-top: 10px; border-radius: 10px; background: rgba(0,0,0,0.2); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        th, td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; }
+        
+        .full-width { width: 100%; margin-top: 10px; }
+        .danger { background: #e74c3c; }
+    </style>
+</head>
+<body>
+
+    <div id="login-box" class="glass-container">
+        <h1>Academic Portal</h1>
+        <div class="input-group">
+            <select id="role" onchange="toggleInputs()" title="Select User Role">
+                <option value="student">Student Login (Pass: 1234)</option>
+                <option value="lecturer">Lecturer (Admin)</option>
+            </select>
+            
+            <div id="student-fields" class="input-group">
+                <input type="text" id="stu-name" placeholder="Full Name" title="Name" autocomplete="off">
+                <input type="text" id="stu-usn" placeholder="Enter USN" title="USN" autocomplete="off">
+            </div>
+            
+            <input type="password" id="pass" placeholder="Password" title="Password" autocomplete="new-password">
+            <button onclick="auth()">Access Portal</button>
+        </div>
+        <p id="err" class="error-text hide">Invalid Credentials or Missing Fields!</p>
+    </div>
+
+    <div id="quiz-box" class="glass-container hide">
+        <span id="welcome-tag" class="user-tag"></span>
+        <h2 id="q-text" class="q-area">Question...</h2>
+        <div id="ans-btns" class="btn-grid"></div>
+    </div>
+
+    <div id="result-box" class="glass-container hide">
+        <h2>Result Recorded</h2>
+        <div id="final-val" class="score-big">0</div>
+        <button onclick="location.reload()" class="full-width">Logout</button>
+    </div>
+
+    <div id="admin-box" class="glass-container hide">
+        <h2>Admin Dashboard</h2>
+        <div class="stats-bar">
+            <div class="stat-card">Total Students<span id="stat-count" class="stat-val">0</span></div>
+            <div class="stat-card">Class Avg<span id="stat-avg" class="stat-val">0</span></div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Name</th><th>USN</th><th>Mark</th></tr></thead>
+                <tbody id="dash-body"></tbody>
+            </table>
+        </div>
+        <button onclick="clearData()" class="full-width danger">Reset Database</button>
+        <button onclick="location.reload()" class="full-width">Logout</button>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "Which planet is known as the Red Planet?", a: ["Mars", "Venus", "Jupiter"], c: "Mars" },
+            { q: "Which language handles web logic?", a: ["Python", "JavaScript", "C++"], c: "JavaScript" },
+            { q: "What is 10 + 5?", a: ["12", "15", "20"], c: "15" },
+            { q: "Largest HTML heading tag?", a: ["<head>", "<h6>", "<h1>"], c: "<h1>" },
+            { q: "What does CSS stand for?", a: ["Color Style", "Cascading Style Sheets", "Code Style"], c: "Cascading Style Sheets" },
+            { q: "Current Year?", a: ["2024", "2025", "2026"], c: "2026" },
+            { q: "Not a programming language?", a: ["Java", "HTML", "Python"], c: "HTML" },
+            { q: "Square root of 64?", a: ["6", "8", "10"], c: "8" }
+        ];
+
+        let idx = 0, score = 0, currentStudent = { name: "", usn: "" };
+
+        function toggleInputs() {
+            const role = document.getElementById('role').value;
+            document.getElementById('student-fields').classList.toggle('hide', role !== 'student');
+            document.getElementById('pass').value = "";
+        }
+
+        function auth() {
+            const role = document.getElementById('role').value;
+            const pass = document.getElementById('pass').value;
+            const name = document.getElementById('stu-name').value;
+            const usn = document.getElementById('stu-usn').value;
+
+            if (role === 'student') {
+                if (pass === '1234' && name.trim() !== "" && usn.trim() !== "") {
+                    currentStudent = { name, usn };
+                    startQuiz();
+                } else { document.getElementById('err').classList.remove('hide'); }
+            } else if (role === 'lecturer' && pass === 'admin') {
+                showDashboard();
+            } else { document.getElementById('err').classList.remove('hide'); }
+        }
+
+        function startQuiz() {
+            document.getElementById('login-box').classList.add('hide');
+            document.getElementById('quiz-box').classList.remove('hide');
+            document.getElementById('welcome-tag').innerText = `${currentStudent.name} | ${currentStudent.usn}`;
+            showQ();
+        }
+
+        function showQ() {
+            const q = questions[idx];
+            document.getElementById('q-text').innerText = q.q;
+            const container = document.getElementById('ans-btns');
+            container.innerHTML = '';
+            q.a.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.innerText = choice;
+                btn.onclick = () => {
+                    document.querySelectorAll('#ans-btns button').forEach(b => b.disabled = true);
+                    if (choice === q.c) { score++; btn.classList.add('correct'); }
+                    else { btn.classList.add('wrong'); }
+                    setTimeout(() => { idx++; if (idx < questions.length) showQ(); else finish(); }, 800);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function finish() {
+            document.getElementById('quiz-box').classList.add('hide');
+            document.getElementById('result-box').classList.remove('hide');
+            document.getElementById('final-val').innerText = score + "/" + questions.length;
+            
+            let db = JSON.parse(localStorage.getItem('academic_records') || "[]");
+            db.push({ name: currentStudent.name, usn: currentStudent.usn, mark: score });
+            localStorage.setItem('academic_records', JSON.stringify(db));
+        }
+
+        function showDashboard() {
+            document.getElementById('login-box').classList.add('hide');
+            document.getElementById('admin-box').classList.remove('hide');
+            let db = JSON.parse(localStorage.getItem('academic_records') || "[]");
+            
+            document.getElementById('stat-count').innerText = db.length;
+            let avg = db.length ? (db.reduce((a, b) => a + b.mark, 0) / db.length).toFixed(1) : 0;
+            document.getElementById('stat-avg').innerText = avg + "/" + questions.length;
+
+            document.getElementById('dash-body').innerHTML = db.reverse().map(r => 
+                `<tr><td>${r.name}</td><td>${r.usn}</td><td>${r.mark}/${questions.length}</td></tr>`).join('');
+        }
+
+        function clearData() { 
+            if(confirm("Clear all student data?")) { 
+                localStorage.removeItem('academic_records'); 
+                showDashboard(); 
+            } 
+        }
+    </script>
+</body>
+</html>
